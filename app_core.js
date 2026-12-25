@@ -233,7 +233,7 @@ function show(){
  const a=current(),none=!a
  let emptyMsg=S.t||S.p?'当前筛选下没有题目':S.mode=='fav'?'还没有收藏题目':'暂时没有错题'
  let tip=S.mode=='wrong'?'本轮保留已答题，答对后会从下轮移除。':S.mode=='random'?'已去重 · 共 '+S.ids.length+' 题':'共 '+S.ids.length+' 题'
- $('root').innerHTML='<div class="spread tool"><div class="row">'+filters(S.p,S.t)+'<span class="wide muted sm">'+tip+'</span></div><div class="row">'+(a?btn('nextBlank()','找未答','plain')+btn('restart()','重练本组','plain','reload'):'')+'</div></div>'+(none?empty(emptyMsg,S.p||S.t?'试试调整试卷或题型。':S.mode=='fav'?'点击题目旁的星标即可收藏。':'答错或自评为没掌握的题目会出现在这里。',btn("mode('seq')",'全部练习','primary')+((S.p||S.t)?btn("pick('','')",'清除筛选'):'')):'<div class="layout">'+(done?after():test(a))+side()+'</div>')+'<div class="fine spread"><span>本机离线练习　·　电机与拖动 + PLC　·　题目和记录按科目独立保存</span><span>'+btn('help()','使用说明与进度备份','plain','info')+'</span></div>'
+ $('root').innerHTML='<div class="spread tool"><div class="row">'+filters(S.p,S.t)+'<span class="wide muted sm">'+tip+'</span></div><div class="row">'+(a?btn('nextBlank()','找未答','plain')+btn('restart()','重练本组','plain','reload'):'')+'</div></div>'+(none?empty(emptyMsg,S.p||S.t?'试试调整试卷或题型。':S.mode=='fav'?'点击题目旁的星标即可收藏。':'答错或自评为没掌握的题目会出现在这里。',btn("mode('seq')",'全部练习','primary')+((S.p||S.t)?btn("pick('','')",'清除筛选'):'')):'<div class="layout">'+(done?after():test(a))+side()+'</div>')+'<div class="fine spread"><span>在线练习中心　·　电机与拖动 + PLC　·　题目和记录按科目独立保存</span><span>'+btn('help()','使用说明与进度备份','plain','info')+'</span></div>'
  let c=document.querySelector('.dots .current');if(c){let b=c.parentElement;b.scrollTop=Math.max(0,Math.floor((c.offsetTop-b.offsetTop-85)/42)*42)}
 }
 
@@ -296,7 +296,6 @@ document.addEventListener('keydown',e=>{
  if(i>=0&&i<a.o.length)submit(i)
 })
 show()
-
 
 
 
