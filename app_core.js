@@ -127,8 +127,8 @@ function record(a){return S.mode=='wrong'?session[a.id]??={}:S.r[a.id]??={}}
 function update(r){let id=current().id;sessionSeen.add(id);S.r[id]=r;if(r.ok===true)delete S.w[id];if(r.ok===false)S.w[id]=true;save();if(r.open)trackAnswer(current(),r)}
 function draft(el,k){let a=current(),r=record(a);(r.d??=[])[k]=el.value;if(el.tagName=='INPUT')el.style.width=Math.max(96,Math.min(420,el.value.length*18+30))+'px';update(r)}
 
-function normalizeFill(v){return String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\u3000，。；;、,：:∶（）()\[\]【】{}'"“”‘’\/／\\|·•°％%．.]/g,'').replace(/^(约为|大约|约)/,'')}
-function fillForms(v){const raw=String(v??'').normalize('NFKC').toLowerCase(),forms=[raw,raw.replace(/[（(][^）)]*[）)]/g,''),...(raw.match(/[（(]([^）)]*)[）)]/)||[]).slice(1)];return [...new Set(forms.map(normalizeFill).filter(Boolean))]}
+function normalizeFill(v){return String(v??'').normalize('NFKC').toLowerCase().replace(/(约为|大约|约|估算|估计|取)/g,'').replace(/[\s\u3000，。；;、,：:∶（）()\[\]【】{}'"“”‘’\/／\\|·•°％%．.]/g,'')}
+function fillForms(v){const raw=String(v??'').normalize('NFKC').toLowerCase(),forms=[raw,raw.replace(/[（(][^）)]*[）)]/g,''),...(raw.match(/[（(]([^）)]*)[）)]/)||[]).slice(1)];const base=forms.map(normalizeFill).filter(Boolean),numeric=base.filter(x=>/\d/.test(x)).map(x=>x.replace(/(?<=\d)(kw|rmin|rpm|hz|a|v|w|s)/g,''));return [...new Set([...base,...numeric].filter(Boolean))]}
 function fillCorrectCell(user,answer){const u=fillForms(user),a=fillForms(answer);return u.some(x=>a.includes(x))}
 function fillCorrect(a,r){return Array.isArray(a.bl)&&a.bl.every((ans,i)=>fillCorrectCell(r.d?.[i],ans))}
 
