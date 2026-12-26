@@ -6,7 +6,7 @@ const motor='<svg aria-hidden="true" class="motor" stroke="#79cbb8" stroke-width
 const modes={seq:'顺序练习',random:'随机练习',wrong:'错题本',fav:'我的收藏'},letters='ABCDE',key='motor-plc-combined.v1'
 const escapeHTML=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const btn=(code,txt,cls='',ic='',dis=false)=>'<button class="'+cls+'" onclick="'+code+'" '+(dis?'disabled':'')+'>'+(ic?icon(ic):'')+txt+'</button>'
-let brief=false;let S={subject:'motor',mode:'seq',p:'',t:'',pos:0,ids:[],r:{},f:{},w:{},h:[]},book=standalone,bp='',bt='',query='',scrollBack=0,session={},done=false,historyView=false,historyDetail=null,sessionStart=0,sessionMode='',sessionSubject='motor',sessionSeen=new Set()
+let brief=false;let S={subject:'motor',mode:'seq',p:'',t:'',pos:0,ids:[],r:{},f:{},w:{},h:[]},book=standalone,bp='',bt='',query='',scrollBack=0,session={},done=false,historyView=false,historyDetail=null,activeHistoryRecord=null,sessionStart=0,sessionMode='',sessionSubject='motor',sessionSeen=new Set()
 
 const subjects={motor:'电机与拖动',plc:'PLC'}
 const TRACK_URL='https://cjrxaqgifdpvbjmajjmd.supabase.co/functions/v1/quiz-track'
@@ -177,14 +177,16 @@ function historySnapshot(id){
 }
 function recordHistory(reason){
  if(!sessionStart||!sessionSeen.size)return
- let ok=0,err=0
- for(const id of sessionSeen){const v=status(id)?.ok;if(v===true)ok++;else if(v===false)err++}
- const n=ok+err
- if(!n)return
+ let ok=0,err=0,answered=0
+ for(const id of sessionSeen){const v=status(id);if(v?.open)answered++;if(v?.ok===true)ok++;else if(v?.ok===false)err++}
+ if(!answered)return
  const items=[...sessionSeen].map(historySnapshot).filter(x=>x.open||x.ok!==null)
- S.h.unshift({time:sessionStart,subject:sessionSubject,mode:sessionMode,p:S.p||'',t:S.t||'',ids:S.ids.slice(),pos:S.pos,answered:n,total:S.ids.length,ok,err,accuracy:Math.round(100*ok/n),reason,items})
- finishTrack(ok,err,n);S.h=S.h.slice(0,50);save();sessionStart=0;sessionSeen=new Set()
+ const entry={time:sessionStart,subject:sessionSubject,mode:sessionMode,p:S.p||'',t:S.t||'',ids:S.ids.slice(),pos:S.pos,answered,total:S.ids.length,ok,err,accuracy:Math.round(100*ok/answered),reason,items}
+ const oldIndex=activeHistoryRecord?S.h.indexOf(activeHistoryRecord):-1
+ if(oldIndex>=0)S.h[oldIndex]=entry;else S.h.unshift(entry)
+ activeHistoryRecord=null;finishTrack(ok,err,answered);S.h=S.h.slice(0,50);save();sessionStart=0;sessionSeen=new Set()
 }
+function historyIsComplete(x){if((x.answered||0)>=(x.total||0))return true;const items=Array.isArray(x.items)?x.items:[];return !!x.total&&items.length>=x.total&&items.every(v=>v.open||v.ok!==null)}
 function historyQuestion(a,r){
  let q=escapeHTML(a.q),body=''
  if(a.bl){let n=0;q=q.replaceAll('____',()=>'<span class="historyBlank">'+escapeHTML(r.d?.[n++]||'未填写')+'</span>')}
@@ -210,7 +212,7 @@ function continueHistory(index){
  for(const item of Array.isArray(x.items)?x.items:[]){if(!db[item.id])continue;target[item.id]={open:!!item.open,d:Array.isArray(item.d)?item.d.slice():[],pick:Number.isInteger(item.pick)?item.pick:undefined,ok:typeof item.ok==='boolean'?item.ok:undefined};if(item.open||item.ok!==null)completed.add(item.id)}
  if(S.mode!=='wrong')for(const id of S.ids)if(!completed.has(id))delete S.r[id]
  const next=S.ids.findIndex(id=>!target[id]?.open);S.pos=next>=0?next:Math.max(0,Math.min(S.ids.length-1,Number.isInteger(x.pos)?x.pos:0))
- beginHistorySession();save();show()
+ activeHistoryRecord=x;beginHistorySession();for(const id of completed)sessionSeen.add(id);save();show()
 }
 function showHistoryLegacy(){
  topbar()
@@ -225,7 +227,7 @@ function clearHistory(){if(!confirm('清空全部练习记录？'))return;S.h=[]
 function showHistory(){
  topbar()
  const h=Array.isArray(S.h)?S.h:[], total=h.reduce((n,x)=>n+(x.answered||0),0),right=h.reduce((n,x)=>n+(x.ok||0),0)
- const cards=h.map((x,i)=>{const action=(x.answered||0)<(x.total||0)?btn('continueHistory('+i+')','继续练习','sm primary','next'):'';return '<article class="record panel historyRecord"><div class="spread"><div><b class="tag">'+escapeHTML(subjects[x.subject]||x.subject||'未知科目')+' · '+escapeHTML(modes[x.mode]||x.mode)+'</b><small>　'+new Date(x.time).toLocaleString()+'</small></div><div class="row">'+action+btn('showHistoryDetail('+i+')','查看本次答题','sm plain','book')+'</div></div><h3>答题 '+x.answered+' / '+x.total+' 题　·　答对 '+x.ok+' 题　·　答错 '+x.err+' 题</h3><div class="muted">正确率 '+x.accuracy+'%　'+escapeHTML(x.reason||'')+'</div></article>'}).join('')
+ const cards=h.map((x,i)=>{const action=historyIsComplete(x)?'':btn('continueHistory('+i+')','继续练习','sm primary','next');return '<article class="record panel historyRecord"><div class="spread"><div><b class="tag">'+escapeHTML(subjects[x.subject]||x.subject||'未知科目')+' · '+escapeHTML(modes[x.mode]||x.mode)+'</b><small>　'+new Date(x.time).toLocaleString()+'</small></div><div class="row">'+action+btn('showHistoryDetail('+i+')','查看本次答题','sm plain','book')+'</div></div><h3>答题 '+x.answered+' / '+x.total+' 题　·　答对 '+x.ok+' 题　·　答错 '+x.err+' 题</h3><div class="muted">正确率 '+x.accuracy+'%　'+escapeHTML(x.reason||'')+'</div></article>'}).join('')
  $('root').innerHTML='<section class="book"><div class="spread booktop"><div><h1>练习记录</h1><small>记录保存在当前浏览器</small></div><div class="row">'+btn('clearHistory()','清空记录','danger')+'</div></div><div class="panel bookinfo"><b>累计练习 '+h.length+' 次</b>　电机与拖动 '+h.filter(x=>x.subject==='motor').length+' 次　PLC '+h.filter(x=>x.subject==='plc').length+' 次　累计答题 '+total+' 题　累计答对 '+right+' 题'+(total?'　累计正确率 '+Math.round(100*right/total)+'%':'')+'</div>'+(cards||'<section class="panel empty"><h2>还没有练习记录</h2><p class="muted">完成几道题后，记录会显示在这里。</p></section>')+'</section>'
 }
 function show(){
